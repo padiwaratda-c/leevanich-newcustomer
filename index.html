@@ -155,7 +155,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--navy);outline-of
   </fieldset>
 
   <fieldset>
-    <legend>ที่อยู่</legend>
+    <legend>ที่อยู่บ้านพัก</legend>
     <div class="grid">
       <label class="f c2 half">บ้านเลขที่<input type="text" name="houseNo"></label>
       <label class="f c2 half">หมู่<input type="text" name="moo"></label>
@@ -166,8 +166,21 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--navy);outline-of
       <label class="f c2 half">จังหวัด<input type="text" name="province"></label>
       <label class="f c2 half">รหัสไปรษณีย์<input type="text" name="postcode" inputmode="numeric" maxlength="5"></label>
     </div>
-    <label class="inline"><input type="checkbox" name="homeSame" checked> ที่อยู่บ้านพักเหมือนที่อยู่ด้านบน</label>
-    <label class="f" id="homeWrap" style="margin-top:8px">ที่อยู่บ้านพัก<textarea name="homeAddress" rows="2"></textarea></label>
+    <p class="hint">ที่อยู่นี้ลงช่อง "ที่อยู่บ้านพัก" ในใบเปิดลูกค้าใหม่</p>
+    <label class="inline"><input type="checkbox" name="sameA" checked> ใบขอเปิดบัญชีซื้อสินค้าใช้ที่อยู่เดียวกัน</label>
+    <div id="aAddrWrap" class="hidden" style="margin-top:10px">
+    <div class="sub">ที่อยู่ในใบขอเปิดบัญชีซื้อสินค้า</div>
+    <div class="grid">
+      <label class="f c2 half">บ้านเลขที่<input type="text" name="a_houseNo"></label>
+      <label class="f c2 half">หมู่<input type="text" name="a_moo"></label>
+      <label class="f c2">ซอย<input type="text" name="a_soi"></label>
+      <label class="f c3">ถนน<input type="text" name="a_road"></label>
+      <label class="f c3">แขวง / ตำบล<input type="text" name="a_subdistrict"></label>
+      <label class="f c2">เขต / อำเภอ<input type="text" name="a_district"></label>
+      <label class="f c2 half">จังหวัด<input type="text" name="a_province"></label>
+      <label class="f c2 half">รหัสไปรษณีย์<input type="text" name="a_postcode" inputmode="numeric" maxlength="5"></label>
+    </div>
+    </div>
   </fieldset>
 
   <fieldset>
@@ -297,7 +310,7 @@ function read(){
   const fd=new FormData(f),o={};
   for(const [k,v] of fd.entries()){ if(k in o){ (Array.isArray(o[k])?o[k]:(o[k]=[o[k]])).push(v);} else o[k]=v; }
   ["shopType","docType"].forEach(k=>{o[k]=[].concat(o[k]||[]).map(Number)});
-  o.homeSame=f.elements.homeSame.checked;
+  o.homeSame=true; o.sameA=f.elements.sameA.checked;
   return o;
 }
 function derive(o){
@@ -310,7 +323,9 @@ function derive(o){
   const name=[v.fname,v.lname].filter(Boolean).join(" ");
   v.ownerName=name; v.ownerFull=name?(v.title||"")+name:"";
   const addr=[v.houseNo,v.moo&&"หมู่ "+v.moo,v.soi&&"ซอย"+v.soi,v.road&&"ถนน"+v.road,v.subdistrict&&(v.province.includes("กรุงเทพ")?"แขวง":"ตำบล")+v.subdistrict,v.district&&(v.province.includes("กรุงเทพ")?"เขต":"อำเภอ")+v.district,v.province&&"จังหวัด"+v.province,v.postcode&&"รหัสไปรษณีย์ "+v.postcode].filter(Boolean).join(" ");
-  v.homeAddressOut=o.homeSame?addr:v.homeAddress;
+  v.homeAddressOut=addr;
+  // ใบขอเปิดบัญชีซื้อสินค้า: separate address when not the same as the home address
+  if(!o.sameA) ["houseNo","moo","soi","road","subdistrict","district","province","postcode"].forEach(k=>{v[k]=v["a_"+k]||""});
   v.amount=v.amount?fmtAmount(v.amount):"";
   v.amountText=v.amount?bahtText(v.amount):"";
   v.amountTextA=v.amountText.replace(/ถ้วน$/,"");
@@ -376,8 +391,8 @@ function buildOverlays(){
 buildOverlays();
 function render(){
   const o=read(),v=derive(o);
+  $("#aAddrWrap").classList.toggle("hidden",o.sameA);
   document.querySelectorAll("[data-auto]").forEach(el=>{el.placeholder=v["_auto_"+el.dataset.auto]||""});
-  $("#homeWrap").classList.toggle("hidden",o.homeSame);
   $("#bahtText").textContent=v.amountText?`(${v.amountText})`:"";
   // two-line fields
   const pxB=11.5*K;
@@ -425,7 +440,8 @@ function load(){
   let o=null;try{o=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){}
   if(!o){f.elements.date.value=new Date().toLocaleDateString("sv-SE");return}
   for(const [k,v] of Object.entries(o)){
-    if(k==="homeSame"){f.elements.homeSame.checked=!!v;continue}
+    if(k==="homeSame"||k==="homeAddress")continue;
+    if(k==="sameA"){f.elements.sameA.checked=v!==false;continue}
     if(k==="shopType"||k==="docType"){f.querySelectorAll(`[name=${k}]`).forEach(el=>el.checked=v.includes(+el.value));continue}
     if(k==="payType"){const el=f.querySelector(`[name=payType][value="${v}"]`);if(el)el.checked=true;continue}
     if(f.elements[k]&&f.elements[k].type!=="checkbox")f.elements[k].value=v;
